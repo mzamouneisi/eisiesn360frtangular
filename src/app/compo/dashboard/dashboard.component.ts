@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
-import { distinctUntilChanged, filter, takeUntil } from 'rxjs/operators';
+import { distinctUntilChanged, filter, take, takeUntil } from 'rxjs/operators';
 import { Feature } from 'src/app/authorization/authorization.types';
 import { AuthorizationService } from 'src/app/authorization/service/authorization.service';
 import { Activity } from 'src/app/model/activity';
@@ -11,6 +11,7 @@ import { Cra } from 'src/app/model/cra';
 import { Esn } from 'src/app/model/esn';
 import { Notification } from 'src/app/model/notification';
 import { Project } from 'src/app/model/project';
+import { Document as AppDocument } from 'src/app/model/document';
 import { MyError } from 'src/app/resource/MyError';
 import { ActivityService } from 'src/app/service/activity.service';
 import { AdminLogService } from 'src/app/service/admin-log.service';
@@ -68,6 +69,7 @@ export class DashBoardComponent implements OnInit, OnDestroy {
         { id: 'SUPPORT', titleKey: 'app.dashboard.section.help', route: '/help', feature: null, chartable: false },
     ];
 
+    // Les listes sont maintenant des observables via DataSharingService
     listNotifications: Notification[] = [];
     listEsn: Esn[] = [];
     listClient: Client[] = [];
@@ -75,7 +77,7 @@ export class DashBoardComponent implements OnInit, OnDestroy {
     listActivity: Activity[] = [];
     listConsultant: Consultant[] = [];
     listCra: Cra[] = [];
-    listDocument: Document[] = [];
+    listDocument: AppDocument[] = [];
     listSupportTickets: any[] = [];
     esn: Esn = null;
     esnId: number = 0;
@@ -109,39 +111,54 @@ export class DashBoardComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit(): void {
-        this.logger.debug('DashboardComponent.ngOnInit called');
-        this.refreshVisibleSections();
-        this.dataSharingService.userConnected$.pipe(takeUntil(this.destroy$)).subscribe((user) => {
+
+        this.dataSharingService.isLoadFirstOne$.pipe(takeUntil(this.destroy$)).subscribe((isLoaded) => {
+            if(isLoaded) {
+                return;
+            }
+
+            this.logger.debug('DashboardComponent.ngOnInit called');
             this.refreshVisibleSections();
-            this.tryLoadCountsFromUserContext(user);
-        });
-
-        // Pour les rôles non ADMIN, le chargement se fait une seule fois par esnId.
-        // Le BehaviorSubject rejoue la valeur courante, donc pas besoin de fallback séparé.
-        this.dataSharingService.esnCurrentReady$.pipe(
-            takeUntil(this.destroy$),
-            filter((esn: Esn) => !!esn),
-            distinctUntilChanged((prev, curr) => prev?.id === curr?.id)
-        ).subscribe((esn: Esn) => {
-            this.logger.debug('DashboardComponent: esnCurrentReady event received, esn = ', esn);
-            this.esn = esn;
-            this.esnId = esn.id;
-            if (!this.esnId) this.esnId = this.dataSharingService.userConnected?.esnId;
-            this.logger.debug('DashboardComponent: esnId 1 = ', this.esnId);
-            this.loadCountsOncePerEsn();
-        });
-
-        this.tryLoadCountsFromUserContext(this.dataSharingService.userConnected);
-
-        this.adminLogService.lineCount$()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe((count: number) => {
-                const role = this.dataSharingService.userConnected?.role;
-                if (role !== 'ADMIN' || count < 0) {
-                    return;
-                }
-                this.updateSectionCount('ADMIN_LOGS', count);
+            this.dataSharingService.userConnected$.pipe(takeUntil(this.destroy$)).subscribe((user) => {
+                this.refreshVisibleSections();
+                this.tryLoadCountsFromUserContext(user);
             });
+
+            // Pour les rôles non ADMIN, le chargement se fait une seule fois par esnId.
+            // Le BehaviorSubject rejoue la valeur courante, donc pas besoin de fallback séparé.
+            this.dataSharingService.esnCurrentReady$.pipe(
+                takeUntil(this.destroy$),
+                filter((esn: Esn) => !!esn),
+                distinctUntilChanged((prev, curr) => prev?.id === curr?.id)
+            ).subscribe((esn: Esn) => {
+                this.logger.debug('DashboardComponent: esnCurrentReady event received, esn = ', esn);
+                this.esn = esn;
+                this.esnId = esn.id;
+                if (!this.esnId) this.esnId = this.dataSharingService.userConnected?.esnId;
+                this.logger.debug('DashboardComponent: esnId 1 = ', this.esnId);
+                this.loadCountsOncePerEsn();
+            });
+
+            this.tryLoadCountsFromUserContext(this.dataSharingService.userConnected);
+
+            this.adminLogService.lineCount$()
+                .pipe(takeUntil(this.destroy$))
+                .subscribe((count: number) => {
+                    const role = this.dataSharingService.userConnected?.role;
+                    if (role !== 'ADMIN' || count < 0) {
+                        return;
+                    }
+                    this.updateSectionCount('ADMIN_LOGS', count);
+                });
+
+            // Dashboard complètement chargé, on notifie le header
+            this.dataSharingService.setIsLoadFirstOne(true);
+        });
+    }
+    
+    // Refresh the dashboard lists and counts 
+    public refresh(): void {
+        this.loadCounts();
     }
 
     private tryLoadCountsFromUserContext(user: Consultant): void {
@@ -219,7 +236,7 @@ export class DashBoardComponent implements OnInit, OnDestroy {
         this.logger.debug('DashboardComponent.loadCounts called');
         const role = this.dataSharingService.userConnected?.role;
 
-        // Notifications (pour tous les rôles)
+        // Notifications (pour tous les rôles) - utilise déjà la facade
         let idConsultant = this.dataSharingService.userConnected?.id;
         if (role === 'ADMIN') {
             idConsultant = 0; // pour admin, récupérer toutes les notifications
@@ -247,23 +264,10 @@ export class DashBoardComponent implements OnInit, OnDestroy {
         );
 
         if (role !== 'CONSULTANT') {
-            // ESN (hors CONSULTANT)
-            let labelEsn = 'Chargement des ESN...';
-            this.dataSharingService.addInfo(labelEsn);
-
-            this.esnService.findAll().subscribe({
-                next: (resp) => {
-                    this.logger.debug('DashboardComponent: Loaded ESNs, resp = ', resp);
-                    this.dataSharingService.delInfo(labelEsn);
-                    this.listEsn = resp && resp.body && resp.body.result ? resp.body.result : [];
-                    this.updateSectionCount('ESN', this.listEsn.length);
-                },
-                error: (err) => {
-                    this.logger.debug('DashboardComponent: Error loading ESNs', err);
-                    this.dataSharingService.delInfo(labelEsn);
-                    this.dataSharingService.addError(new MyError('Erreur lors du chargement des ESN : ', JSON.stringify(err)));
-                    this.updateSectionCount('ESN', 0);
-                }
+            // ESN (hors CONSULTANT) - utilise la méthode loadListEsn de DataSharingService
+            this.dataSharingService.loadListEsn().subscribe((esnList: Esn[]) => {
+                this.listEsn = Array.isArray(esnList) ? esnList : [];
+                this.updateSectionCount('ESN', this.listEsn.length);
             });
         } else {
             this.updateSectionCount('ESN', 0);
@@ -279,6 +283,7 @@ export class DashBoardComponent implements OnInit, OnDestroy {
                     next: (resp) => {
                         this.dataSharingService.delInfo(labelMyCra);
                         this.listCra = resp && resp.body && resp.body.result ? resp.body.result : [];
+                        this.dataSharingService.setListCra(this.listCra); // Stocker dans DataSharingService
                         this.updateSectionCount('MY_CRA', this.listCra.length);
                         this.updateSectionCount('CRA', this.listCra.length);
                     },
@@ -297,49 +302,44 @@ export class DashBoardComponent implements OnInit, OnDestroy {
             this.updateSectionCount('CRA', this.listCra.length);
         } else if (!this.isCraLoading) {
             this.isCraLoading = true;
-            let labelCra = 'Chargement des CRA...';
-            this.dataSharingService.addInfo(labelCra);
-
-            this.craService.findAll().subscribe({
-                next: (resp) => {
-                    this.isCraLoading = false;
-                    this.isCraLoaded = true;
-                    this.listCra = resp && resp.body && resp.body.result ? resp.body.result : [];
-                    this.logger.debug('DashboardComponent: Loaded CRA, listCra = ', this.listCra);
-
-                    this.dataSharingService.setListCra(this.listCra);
-                    this.dataSharingService.majListCra();
-
-                    setTimeout(() => {
-                        this.logger.debug('DashboardComponent: ap set timeout, listCra = ', this.listCra);
-                        this.dataSharingService.delInfo(labelCra);
-                        this.updateSectionCount('CRA', this.listCra.length);
-                    }, 3000);
-
-                },
-                error: (error) => {
-                    this.isCraLoading = false;
-                    this.dataSharingService.delInfo(labelCra);
-                    this.dataSharingService.addError(new MyError('Erreur lors du chargement des CRA : ', JSON.stringify(error)));
-                    this.updateSectionCount('CRA', 0);
-                }
+            // Utilise loadListCra de DataSharingService pour le lazy loading (optimisation)
+            this.dataSharingService.loadListCra().subscribe((craList: Cra[]) => {
+                this.isCraLoading = false;
+                this.isCraLoaded = true;
+                this.listCra = Array.isArray(craList) ? craList : [];
+                this.logger.debug('DashboardComponent: Loaded CRA, listCra = ', this.listCra);
+                this.updateSectionCount('CRA', this.listCra.length);
+            }, (error) => {
+                this.isCraLoading = false;
+                this.dataSharingService.addError(new MyError('Erreur lors du chargement des CRA : ', JSON.stringify(error)));
+                this.updateSectionCount('CRA', 0);
             });
         }
 
-        // Documents (pour tous les rôles)
-        let labelDocuments = 'Chargement des Documents...';
-        this.dataSharingService.addInfo(labelDocuments);
-
-        this.documentService.findAllByConsultant(this.dataSharingService.userConnected?.id).subscribe({
-            next: (resp) => {
-                this.dataSharingService.delInfo(labelDocuments);
-                this.listDocument = resp && resp.body && resp.body.result ? resp.body.result : [];
+        // Documents (pour tous les rôles) - garde la logique existante (service spécifique par consultant)
+        // Note: Documents reste géré directement par le composant pour éviter les dépendances circulaires
+        this.dataSharingService.listDocument$.pipe(take(1)).subscribe((existingDocs: AppDocument[]) => {
+            if (existingDocs && existingDocs.length > 0) {
+                this.logger.debug('DashboardComponent: Using cached Documents, count = ', existingDocs.length);
+                this.listDocument = existingDocs;
                 this.updateSectionCount('DOCUMENTS', this.listDocument.length);
-            },
-            error: (error) => {
-                this.dataSharingService.delInfo(labelDocuments);
-                this.dataSharingService.addError(new MyError('Erreur lors du chargement des documents : ', JSON.stringify(error)));
-                this.updateSectionCount('DOCUMENTS', 0);
+            } else {
+                let labelDocuments = 'Chargement des Documents...';
+                this.dataSharingService.addInfo(labelDocuments);
+
+                this.documentService.findAllByConsultant(this.dataSharingService.userConnected?.id).subscribe({
+                    next: (resp) => {
+                        this.dataSharingService.delInfo(labelDocuments);
+                        this.listDocument = resp && resp.body && resp.body.result ? resp.body.result : [];
+                        this.dataSharingService.setListDocument(this.listDocument as AppDocument[]); // Stocker dans DataSharingService
+                        this.updateSectionCount('DOCUMENTS', this.listDocument.length);
+                    },
+                    error: (error) => {
+                        this.dataSharingService.delInfo(labelDocuments);
+                        this.dataSharingService.addError(new MyError('Erreur lors du chargement des documents : ', JSON.stringify(error)));
+                        this.updateSectionCount('DOCUMENTS', 0);
+                    }
+                });
             }
         });
 
@@ -354,41 +354,24 @@ export class DashBoardComponent implements OnInit, OnDestroy {
             this.updateSectionCount('MY_CONSULTANTS', 0);
         }
 
-        // Pour ADMIN: listes globales
+        // Pour ADMIN: listes globales - utilise les méthodes loadListX de DataSharingService
         if (role === 'ADMIN') {
-            const clientObservable = this.clientService.findAllAll();
-
-            clientObservable.subscribe({
-                next: (resp) => {
-                    this.listClient = resp && resp.body && resp.body.result ? resp.body.result : [];
-                    this.updateSectionCount('CLIENTS', this.listClient.length);
-                },
-                error: (error) => {
-                    this.dataSharingService.addError(new MyError('Erreur lors du chargement des clients : ', JSON.stringify(error)));
-                    this.updateSectionCount('CLIENTS', 0);
-                }
+            // Clients
+            this.dataSharingService.loadListClient().subscribe((clients: Client[]) => {
+                this.listClient = Array.isArray(clients) ? clients : [];
+                this.updateSectionCount('CLIENTS', this.listClient.length);
             });
 
-            this.projectService.findAll(this.esnId).subscribe({
-                next: (resp) => {
-                    this.listProject = resp && resp.body && resp.body.result ? resp.body.result : [];
-                    this.updateSectionCount('PROJECTS', this.listProject.length);
-                },
-                error: (error) => {
-                    this.dataSharingService.addError(new MyError('Erreur lors du chargement des projets : ', JSON.stringify(error)));
-                    this.updateSectionCount('PROJECTS', 0);
-                }
+            // Projects
+            this.dataSharingService.loadListProject().subscribe((projects: Project[]) => {
+                this.listProject = Array.isArray(projects) ? projects : [];
+                this.updateSectionCount('PROJECTS', this.listProject.length);
             });
 
-            this.activityService.findAll().subscribe({
-                next: (resp) => {
-                    this.listActivity = resp && resp.body && resp.body.result ? resp.body.result : [];
-                    this.updateSectionCount('ACTIVITIES', this.listActivity.length);
-                },
-                error: (error) => {
-                    this.dataSharingService.addError(new MyError('Erreur lors du chargement des activités : ', JSON.stringify(error)));
-                    this.updateSectionCount('ACTIVITIES', 0);
-                }
+            // Activities
+            this.dataSharingService.loadListActivity().subscribe((activities: Activity[]) => {
+                this.listActivity = Array.isArray(activities) ? activities : [];
+                this.updateSectionCount('ACTIVITIES', this.listActivity.length);
             });
         }
 
@@ -425,17 +408,27 @@ export class DashBoardComponent implements OnInit, OnDestroy {
     }
 
     private loadSupportTicketCount(role: string): void {
-        const supportObservable = role === 'ADMIN'
-            ? this.supportService.findAll()
-            : this.supportService.findMyTickets();
-
-        supportObservable.subscribe({
-            next: (resp) => {
-                this.listSupportTickets = resp?.body?.result || [];
+        // Utilise maintenant l'observable pour éviter de recharger
+        this.dataSharingService.listSupportTickets$.pipe(take(1)).subscribe((existingTickets: any[]) => {
+            if (existingTickets && existingTickets.length > 0) {
+                this.logger.debug('DashboardComponent: Using cached SupportTickets, count = ', existingTickets.length);
+                this.listSupportTickets = existingTickets;
                 this.updateSectionCount('SUPPORT', this.listSupportTickets.length);
-            },
-            error: () => {
-                this.updateSectionCount('SUPPORT', 0);
+            } else {
+                const supportObservable = role === 'ADMIN'
+                    ? this.supportService.findAll()
+                    : this.supportService.findMyTickets();
+
+                supportObservable.subscribe({
+                    next: (resp) => {
+                        this.listSupportTickets = resp?.body?.result || [];
+                        this.dataSharingService.setListSupportTickets(this.listSupportTickets); // Stocker dans DataSharingService
+                        this.updateSectionCount('SUPPORT', this.listSupportTickets.length);
+                    },
+                    error: () => {
+                        this.updateSectionCount('SUPPORT', 0);
+                    }
+                });
             }
         });
     }
@@ -559,102 +552,63 @@ export class DashBoardComponent implements OnInit, OnDestroy {
             return;
         }
 
-        // Load all consultants for ADMIN
+        // Load all consultants for ADMIN - utilise loadListConsultant de DataSharingService
         if (role === 'ADMIN') {
-            this.consultantService.findAll().subscribe({
-                next: (resp) => {
-                    this.listConsultant = resp?.body?.result || [];
-                    this.updateSectionCount('CONSULTANTS', this.listConsultant.length);
-                },
-                error: () => this.updateSectionCount('CONSULTANTS', 0)
-            });
-            return;
-        }
-
-        // Load ESN consultants for RESPONSIBLE_ESN
-        if (role === 'RESPONSIBLE_ESN') {
-            let labelConsultant = 'Chargement des Consultants...';
-            this.dataSharingService.addInfo(labelConsultant);
-            this.consultantService.findAllByEsn(this.esnId).subscribe({
-                next: (resp) => {
-                    this.listConsultant = resp?.body?.result || [];
-                    this.updateSectionCount('CONSULTANTS', this.listConsultant.length);
-                    this.dataSharingService.delInfo(labelConsultant);
-
-                    // Test: si listConsultant ne contient pas un manager, afficher dialog
-                    let hasManager = this.listConsultant.some(c => c.role === 'MANAGER');
-                    if (!hasManager && !this.dataSharingService.managerWarningShown) {
-                        this.dataSharingService.managerWarningShown = true;
-                        this.utilsIhm.confirmDialog(
-                            "Aucun consultant de rôle MANAGER n'est associé à cette ESN. Veuillez ajouter un consultant avec le rôle MANAGER pour une gestion optimale.",
-                            () => this.router.navigate(['/consultant_app']),
-                            () => { }
-                        );
-                    }
-                },
-                error: (error) => {
-                    this.dataSharingService.delInfo(labelConsultant);
-                    this.dataSharingService.addError(new MyError('Erreur lors du chargement des consultants : ', JSON.stringify(error)));
-                    this.updateSectionCount('CONSULTANTS', 0);
-                }
-            });
-            return;
-        }
-
-        // Load ESN consultants once for MANAGER
-        if (role === 'MANAGER') {
-            const esnId = user?.esn?.id || user?.esnId;
-            let labelConsultant = 'Chargement des Consultants...';
-            this.dataSharingService.addInfo(labelConsultant);
-
-            this.consultantService.findAllByEsn(esnId).subscribe({
-                next: (resp) => {
-                    this.dataSharingService.delInfo(labelConsultant);
-                    const allConsultants = resp?.body?.result || [];
-                    this.listConsultant = allConsultants;
-                    // Mes Consultants: filter by adminConsultantId = userConnected.id, include manager himself
-                    const myConsultants = allConsultants.filter(c => c.adminConsultantId === user.id || c.id === user.id);
-                    this.updateSectionCount('CONSULTANTS', this.listConsultant.length);
-                    this.updateSectionCount('MY_CONSULTANTS', myConsultants.length);
-
-                    // Test hiérarchique dans loadClientAndCheckHierarchy: vérifier si consultant CONSULTANT existe
-                    if (!this.listConsultant.some(c => c.role === 'CONSULTANT') &&
-                        !this.dataSharingService.consultantWarningShown &&
-                        this.listProject.length > 0) {
-                        this.dataSharingService.consultantWarningShown = true;
-                        this.utilsIhm.confirmDialog(
-                            "Aucun <b>CONSULTANT</b> de rôle CONSULTANT n'est associé à cette ESN. Veuillez ajouter un consultant avec le rôle CONSULTANT pour une gestion optimale des activités.",
-                            () => this.router.navigate(['/consultant_app']),
-                            () => { }
-                        );
-                    }
-                },
-                error: (error) => {
-                    this.dataSharingService.delInfo(labelConsultant);
-                    this.dataSharingService.addError(new MyError('Erreur lors du chargement des consultants : ', JSON.stringify(error)));
-                    this.updateSectionCount('CONSULTANTS', 0);
-                    this.updateSectionCount('MY_CONSULTANTS', 0);
-                }
-            });
-            return;
-        }
-
-        // Default fallback: consultants of current ESN
-        let labelConsultant = 'Chargement des Consultants...';
-        this.dataSharingService.addInfo(labelConsultant);
-        this.consultantService.findAllByEsn(this.esnId).subscribe({
-            next: (resp) => {
-                this.dataSharingService.delInfo(labelConsultant);
-                this.listConsultant = resp?.body?.result || [];
+            this.dataSharingService.loadListConsultant().subscribe((consultants: Consultant[]) => {
+                this.listConsultant = Array.isArray(consultants) ? consultants : [];
                 this.updateSectionCount('CONSULTANTS', this.listConsultant.length);
-                this.updateSectionCount('MY_CONSULTANTS', 0);
-            },
-            error: (error) => {
-                this.dataSharingService.delInfo(labelConsultant);
-                this.dataSharingService.addError(new MyError('Erreur lors du chargement des consultants : ', JSON.stringify(error)));
-                this.updateSectionCount('CONSULTANTS', 0);
-                this.updateSectionCount('MY_CONSULTANTS', 0);
-            }
+            });
+            return;
+        }
+
+        // Load ESN consultants for RESPONSIBLE_ESN - utilise loadListConsultant de DataSharingService
+        if (role === 'RESPONSIBLE_ESN') {
+            this.dataSharingService.loadListConsultant().subscribe((consultants: Consultant[]) => {
+                this.listConsultant = Array.isArray(consultants) ? consultants : [];
+                this.updateSectionCount('CONSULTANTS', this.listConsultant.length);
+
+                // Test: si listConsultant ne contient pas un manager, afficher dialog
+                let hasManager = this.listConsultant.some(c => c.role === 'MANAGER');
+                if (!hasManager && !this.dataSharingService.managerWarningShown) {
+                    this.dataSharingService.managerWarningShown = true;
+                    this.utilsIhm.confirmDialog(
+                        "Aucun consultant de rôle MANAGER n'est associé à cette ESN. Veuillez ajouter un consultant avec le rôle MANAGER pour une gestion optimale.",
+                        () => this.router.navigate(['/consultant_app']),
+                        () => { }
+                    );
+                }
+            });
+            return;
+        }
+
+        // Load ESN consultants once for MANAGER - utilise loadListConsultant de DataSharingService
+        if (role === 'MANAGER') {
+            this.dataSharingService.loadListConsultant().subscribe((consultants: Consultant[]) => {
+                this.listConsultant = Array.isArray(consultants) ? consultants : [];
+                const myConsultants = this.listConsultant.filter(c => c.adminConsultantId === user.id || c.id === user.id);
+                this.updateSectionCount('CONSULTANTS', this.listConsultant.length);
+                this.updateSectionCount('MY_CONSULTANTS', myConsultants.length);
+
+                // Test hiérarchique dans loadClientAndCheckHierarchy: vérifier si consultant CONSULTANT existe
+                if (!this.listConsultant.some(c => c.role === 'CONSULTANT') &&
+                    !this.dataSharingService.consultantWarningShown &&
+                    this.listProject.length > 0) {
+                    this.dataSharingService.consultantWarningShown = true;
+                    this.utilsIhm.confirmDialog(
+                        "Aucun <b>CONSULTANT</b> de rôle CONSULTANT n'est associé à cette ESN. Veuillez ajouter un consultant avec le rôle CONSULTANT pour une gestion optimale des activités.",
+                        () => this.router.navigate(['/consultant_app']),
+                        () => { }
+                    );
+                }
+            });
+            return;
+        }
+
+        // Default fallback: consultants of current ESN - utilise loadListConsultant de DataSharingService
+        this.dataSharingService.loadListConsultant().subscribe((consultants: Consultant[]) => {
+            this.listConsultant = Array.isArray(consultants) ? consultants : [];
+            this.updateSectionCount('CONSULTANTS', this.listConsultant.length);
+            this.updateSectionCount('MY_CONSULTANTS', 0);
         });
     }
 

@@ -199,14 +199,19 @@ export class CraFormCalComponent extends MereComponent implements CraObserver {
     } else {
       // Utiliser directement le consultant du CRA existant pour éviter l'appel serveur
       this.currentCraUser = this.currentCra?.consultant || this.userConnected;
-      this.findAllActivities();
+      // this.findAllActivities();
     }
 
     this.setCurrentCraConsultantId()
 
     this.consultantService.majAdminConsultant(this.userConnected)
 
-    this.consultantService.majCra(this.currentCra);
+    // this.consultantService.majCra(this.currentCra,
+    //   () => {
+
+
+    //   }
+    // );
 
     this.statusHistoJsonToTab()
 
@@ -221,17 +226,29 @@ export class CraFormCalComponent extends MereComponent implements CraObserver {
 
     this.isManager = this.hasRoleManagerValidate();
     this.logger.debug("ngOnit : isManager=", this.isManager)
-    
+
     this.is_canValidateCraOrConge = this.canValidateCraOrConge();
     this.logger.debug("ngOnit : is_canValidateCraOrConge=", this.is_canValidateCraOrConge)
     this.is_canSubmitCra = this.canSubmitCra();
     this.logger.debug("ngOnit : is_canSubmitCra=", this.is_canSubmitCra)
 
     setTimeout(() => {
-      this.process();
-      this.refreshMe();
+      this.refreshData();
     }, 2000);
 
+
+  }
+
+  refreshData() {
+    let label = "refreshData"
+    this.addInfo(label)
+    this.dataSharingService.majCra(this.currentCra,
+      () => {
+        this.delInfo(label)
+        this.process();
+        this.refreshMe();
+      }
+    )
   }
 
   getClassForStatus(): string {
@@ -311,12 +328,15 @@ export class CraFormCalComponent extends MereComponent implements CraObserver {
         this.isAdd = this.dataSharingService.isAdd;
       }
     }
+    this.logger.debug("initParams isAdd: " + this.isAdd);
+
     if (this.typeCra == null) {
       this.typeCra = this.route.snapshot.queryParamMap.get('typeCra');
       if (this.typeCra == null) {
         this.typeCra = this.dataSharingService.typeCra;
       }
     }
+    this.logger.debug("initParams typeCra: " + this.typeCra);
 
     if (this.currentCra == null) {
       if (this.isAdd != "true") {
@@ -344,11 +364,15 @@ export class CraFormCalComponent extends MereComponent implements CraObserver {
       }
     }
 
+    this.logger.debug("initParams currentCra: ", this.currentCra);
+
     this.currentCraUser = this.currentCra?.consultant
 
     // Initialiser le CRA pour afficher les activités dans le calendrier
     if (this.currentCra && !this.isAdd) {
       this.initCra(this.currentCra);
+
+      this.logger.debug("initParams currentCra after initCra: ", this.currentCra);
     }
   }
 
@@ -1710,8 +1734,8 @@ export class CraFormCalComponent extends MereComponent implements CraObserver {
           let actType = craDayActivity.activity.type
           let congeDay = craDayActivity.activity.type.congeDay
 
-          this.logger.debug("isCraValid : i=" , i , ", actName=" , actName , ", actType=" , actType , ", congeDay=" , congeDay);
-          
+          this.logger.debug("isCraValid : i=", i, ", actName=", actName, ", actType=", actType, ", congeDay=", congeDay);
+
           if (craDayActivity.activity.type && !craDayActivity.activity.type.congeDay) {
 
             this.utilsIhm.info(this.utils.tr('app.compo.cra.form.validation.congeTypeOnly'), null, null);
@@ -2081,10 +2105,10 @@ export class CraFormCalComponent extends MereComponent implements CraObserver {
     let currentUser = this.dataSharingService.userConnected
     let isCurUserRespOrAdmin = this.dataSharingService.isCurrenUserRespOrAdmin()
 
-    this.logger.debug(label + " : currentUser.role="+currentUser.role)
-    this.logger.debug(label + " : isCurUserRespOrAdmin="+isCurUserRespOrAdmin)
-    this.logger.debug(label + " : isAdd="+this.isAdd)
-    this.logger.debug(label + " : isCurrenUserSameAsUserOfCurrentCra="+this.isCurrenUserSameAsUserOfCurrentCra())
+    this.logger.debug(label + " : currentUser.role=" + currentUser.role)
+    this.logger.debug(label + " : isCurUserRespOrAdmin=" + isCurUserRespOrAdmin)
+    this.logger.debug(label + " : isAdd=" + this.isAdd)
+    this.logger.debug(label + " : isCurrenUserSameAsUserOfCurrentCra=" + this.isCurrenUserSameAsUserOfCurrentCra())
 
     if (this.isAdd || (this.isCurrenUserSameAsUserOfCurrentCra() && !isCurUserRespOrAdmin)) {
       this.logger.debug(label + " : res false 1")

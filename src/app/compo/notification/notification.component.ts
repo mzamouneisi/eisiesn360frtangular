@@ -408,15 +408,22 @@ export class NotificationComponent extends MereComponent implements AfterViewIni
           cra = data?.body?.result;
           notification.cra = cra
 
-          this.dataSharingService.majCra(cra)
-
-
-          label += " waiting ... "
+          label += " majCra ... "
           this.addInfo(label)
-          setTimeout(() => {
-            this.dataSharingService.showCra(cra);
-            this.delInfo(label)
-          }, 5000);
+          this.dataSharingService.majCra(cra,
+            () => {
+              this.dataSharingService.showCra(cra);
+              this.delInfo(label)
+            }
+
+          )
+
+          // label += " waiting ... "
+          // this.addInfo(label)
+          // setTimeout(() => {
+          //   this.dataSharingService.showCra(cra);
+          //   this.delInfo(label)
+          // }, 5000);
 
           notification.viewed = true
           this.saveNotification(notification,
