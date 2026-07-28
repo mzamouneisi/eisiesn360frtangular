@@ -91,7 +91,7 @@ export class JwtTokenInterceptor implements HttpInterceptor {
     const title = err.status ? `Erreur ${err.status} : ${err.name}` : 'Erreur réseau';
     this.logger.error('HTTP error intercepted', { url: err.url, status: err.status, message: backendMsg });
     this.dataSharingService.addError(new MyError(title, backendMsg));
-    return of(null);
+    return throwError(err);
   }
 
   private isAuthUrl(url: string): boolean {

@@ -586,10 +586,12 @@ export class DataSharingService implements CraStateService, ServiceLocator {
       }, error => {
         this.delInfo(label)
         this.logger.error(label + " ERROR", error);
+        const myError = this.utils.getErrorFromErrorOfServer(error);
         if (caller) {
-          caller.error = "ERROR : error=" + JSON.stringify(error)
+          const status = error && error.status ? error.status + " - " : "";
+          caller.error = status + (myError && myError.msg ? myError.msg : "Connexion impossible.");
         } else {
-          this.addError(this.utils.getErrorFromErrorOfServer(error));
+          this.addError(myError);
         }
       }
       );

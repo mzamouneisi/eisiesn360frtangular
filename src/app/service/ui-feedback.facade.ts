@@ -52,6 +52,7 @@ export class UiFeedbackFacade {
       }
     }
     const current = this.errorsSource.value;
+    if (current.some(e => e.title === error.title && e.msg === error.msg)) return;
     this.errorsSource.next([...current, error]);
   }
 
