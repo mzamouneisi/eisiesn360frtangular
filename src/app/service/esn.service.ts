@@ -113,32 +113,19 @@ export class EsnService {
   }
 
   majActivityType(myObj: ActivityType) {
-    ////////////////
-    let id = myObj.esnId
-    let label = "find esn by id=" + id;
-    let obj = myObj.esn
-
-    if (myObj && id && !obj) {
-      this.findById(id).subscribe(
-        data => {
-          this.logger.debug(label, data)
-          myObj.esn = data.body.result;
-        },
-        error => {
-          this.logger.debug("ERROR label myObj, err", label, myObj, error)
-        }
-      );
-    }
-    /////////////////
+    this.majEsnRef(myObj)
   }
 
   majClient(myObj: Client) {
-    ////////////////
-    let id = myObj.esnId
-    let label = "find esn by id=" + id;
-    let obj = myObj.esn
+    this.majEsnRef(myObj)
+  }
 
-    if (myObj && id && !obj) {
+  /** Charge l'esn referencee par esnId si elle n'est pas deja hydratee. */
+  private majEsnRef(myObj: ActivityType | Client) {
+    let id = myObj?.esnId
+    let label = "find esn by id=" + id;
+
+    if (myObj && id && !myObj.esn) {
       this.findById(id).subscribe(
         data => {
           this.logger.debug(label, data)
@@ -149,7 +136,6 @@ export class EsnService {
         }
       );
     }
-    ////////////////
   }
 
 }

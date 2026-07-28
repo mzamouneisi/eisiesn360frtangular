@@ -47,7 +47,7 @@
                     <td>{{ element.id }}</td>
                     <td>
                         <div class="consultant-name-cell">
-                            <img *ngIf="getPhotoUrl(element); else listInitial" class="consultant-thumb" [src]="getPhotoUrl(element)" alt="consultant photo" />
+                            <img *ngIf="consultantService.getPhotoUrl(element); else listInitial" class="consultant-thumb" [src]="consultantService.getPhotoUrl(element)" alt="consultant photo" />
                             <ng-template #listInitial>
                                 <span class="consultant-thumb consultant-thumb-fallback">{{ consultantService.getInitial(element) }}</span>
                             </ng-template>

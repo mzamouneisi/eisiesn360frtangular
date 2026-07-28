@@ -39,9 +39,6 @@ export class NotefraisListComponent extends MereComponent {
   @ViewChild('dateView', { static: true }) dateView: TemplateRef<any>;
   feeForPayement: NoteFrais= new NoteFrais();
 
-  getIdOfCurentObj() {
-    return this.myObj != null ? this.myObj.id : -1;
-  }
 
   constructor(private noteFraisService: NoteFraisService
     , private router: Router
@@ -102,10 +99,7 @@ export class NotefraisListComponent extends MereComponent {
   }
 
   getTitle() {
-    let nbElement = 0
-    if (this.myList != null) { nbElement = this.myList.length; }
-    let t = this.utils.tr("List") + " " + this.utils.tr("Frais") + " (" + nbElement + ")"
-    return t;
+    return this.getTitleWithCount(this.utils.tr("List") + " " + this.utils.tr("Frais"));
   }
 
   setMyList(myList: any[]) {

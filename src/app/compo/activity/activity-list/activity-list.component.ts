@@ -417,9 +417,6 @@ export class ActivityListComponent extends MereComponent {
 
   }
 
-  getIdOfCurentObj() {
-    return this.myObj != null ? this.myObj.id : -1;
-  }
 
   isConsultantCurrentUser(): boolean {
     let idConsultant = -1;

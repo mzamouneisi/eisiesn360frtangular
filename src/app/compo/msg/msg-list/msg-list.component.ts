@@ -34,9 +34,6 @@ export class MsgListComponent extends MereComponent {
 		this.colsSearch = ["msg", "type", "typeId", "from", "to", "isReadByTo"]
 	}	
 
-	getIdOfCurentObj() {
-		return this.myObj != null ? this.myObj.id : -1;
-	}
      showForm(myObj: Msg, event:any) {
 			this.myObj = myObj;
 			if(this.myObjEditView != null) {
@@ -51,11 +48,8 @@ export class MsgListComponent extends MereComponent {
 	}
 	
 	getTitle() {
-		let nbElement = 0
-		if(this.myList != null) nbElement = this.myList.length
-		let t = this.title + " (" + nbElement + ")"
-		return t;
-	}	
+	  return this.getTitleWithCount(this.title);
+	}
 
 	findAll() {
 		this.beforeCallServer("findAll")

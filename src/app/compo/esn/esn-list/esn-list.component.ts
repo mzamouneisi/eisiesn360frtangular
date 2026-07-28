@@ -33,9 +33,6 @@ export class EsnListComponent extends MereComponent {
 		this.colsSearch = ["name", "metier", "address", "webSite", "tel", "email"]
 	}
 
-	getIdOfCurentObj() {
-		return this.myObj != null ? this.myObj.id : -1;
-	}
      showForm(myObj: Esn) {
 			this.myObj = myObj;
 			this.esnService.setEsn(myObj);
@@ -53,11 +50,8 @@ export class EsnListComponent extends MereComponent {
 	}
 
 	getTitle() {
-		let nbElement = 0
-		if(this.myList != null) nbElement = this.myList.length
-		let t = this.title + " (" + nbElement + ")"
-		return t
-	  }
+	  return this.getTitleWithCount(this.title);
+	}
 
 	findAll() {
 		this.beforeCallServer("findAll")

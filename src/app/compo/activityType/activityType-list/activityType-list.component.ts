@@ -118,10 +118,7 @@ export class ActivityTypeListComponent extends MereComponent {
   }
 
   getTitle() {
-    let nbElement = 0
-    if (this.myList != null) nbElement = this.myList.length
-    let t = this.utils.tr("ListActivitesType") + " (" + nbElement + ")"
-    return t
+    return this.getTitleWithCount(this.utils.tr("ListActivitesType"));
   }
 
   findAll() {
@@ -208,9 +205,6 @@ export class ActivityTypeListComponent extends MereComponent {
 
 	}  
 
-  getIdOfCurentObj() {
-    return this.myObj != null ? this.myObj.id : -1;
-  }
 
   showForm(activityType: ActivityType) {
     ////////////this.logger.debug("showForm:", activityType)
