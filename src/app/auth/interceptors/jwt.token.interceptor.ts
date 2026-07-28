@@ -83,12 +83,13 @@ export class JwtTokenInterceptor implements HttpInterceptor {
         }
       }
 
-      return isAuthRequest ? throwError(() => err) : of(null);
+      return isAuthRequest ? throwError(err) : of(null);
     }
 
     // Erreurs réseau (status 0) ou serveur (4xx/5xx hors 401) :
     // ne pas rediriger vers /login pour éviter de recréer le dashboard et rejouer toutes les requêtes.
     const title = err.status ? `Erreur ${err.status} : ${err.name}` : 'Erreur réseau';
+    this.logger.error('HTTP error intercepted', { url: err.url, status: err.status, message: backendMsg });
     this.dataSharingService.addError(new MyError(title, backendMsg));
     return of(null);
   }
