@@ -35,7 +35,7 @@ export class TableService {
         if (fOk) fOk(tables)
       },
       error => {
-        this.logger.debug("getTables error : ", error)
+        this.logger.error("getTables error : ", error)
         if (fKo) fKo(error)
       }
     );
@@ -47,6 +47,7 @@ export class TableService {
         if (fOk) fOk();
       },
       error => {
+        this.logger.error("deleteTableData error : ", table, error);
         if (fKo) fKo(error);
       }
     );
@@ -63,6 +64,7 @@ export class TableService {
         sqlResult = result
         if (fOk) fOk(sqlResult)
       }, error => {
+        this.logger.error("executeSql error : ", error)
         infos = JSON.stringify(error)
         if (fKo) fKo(infos)
       }
@@ -234,7 +236,7 @@ changer cette methode afin d'afficher le fichier pdf du resultat de l'objet reto
         if (fOk) fOk(res)
       },
       err => {
-        this.logger.debug("runBatchCraManually : err : ", err)
+        this.logger.error("runBatchCraManually : err : ", err)
         alert("Error during batch execution : " + (err.message || err.statusText || "Unknown error"))
         if (fKo) fKo(err)
       }

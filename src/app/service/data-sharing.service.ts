@@ -402,7 +402,8 @@ export class DataSharingService implements CraStateService, ServiceLocator {
         this.logger.debug(label + " success", cra);
       })
       .catch(error => {
-        this.logger.debug(label + " ERROR", cra, error);
+        this.logger.error(label + " ERROR", cra, error);
+        this.addError(this.utils.getErrorFromErrorOfServer(error));
       })
       .finally(() => {
         this.delInfo(label);
@@ -418,7 +419,8 @@ export class DataSharingService implements CraStateService, ServiceLocator {
         this.logger.debug("navigate to notefrais_form success", fee)
       },
       error => {
-        this.logger.debug("ERROR - navigate to notefrais_form", fee, error)
+        this.logger.error("ERROR - navigate to notefrais_form", fee, error)
+        this.addError(this.utils.getErrorFromErrorOfServer(error))
       }
     );
   }
@@ -565,21 +567,29 @@ export class DataSharingService implements CraStateService, ServiceLocator {
 
             this.getConsultantConnectedAndHisInfos(credentials.username, caller);
           } else {
+            this.logger.error('login: authentification acceptee mais aucun token retourne', res.status);
             if (caller) {
               caller.error = 'ERROR : login succeeded but no token returned';
+            } else {
+              this.addErrorTxt('Connexion impossible : aucun jeton retourne par le serveur.');
             }
           }
 
         } else {
+          this.logger.error('login: reponse inattendue du serveur, status=', res.status);
           if (caller) {
             caller.error = "ERROR : res=" + JSON.stringify(res);
+          } else {
+            this.addErrorTxt('Connexion impossible : reponse inattendue du serveur (status ' + res.status + ').');
           }
         }
       }, error => {
         this.delInfo(label)
+        this.logger.error(label + " ERROR", error);
         if (caller) {
           caller.error = "ERROR : error=" + JSON.stringify(error)
-          //////this.logger.debug("error:", credentials, error);
+        } else {
+          this.addError(this.utils.getErrorFromErrorOfServer(error));
         }
       }
       );
@@ -592,7 +602,10 @@ export class DataSharingService implements CraStateService, ServiceLocator {
     try {
       const raw = localStorage.getItem(key);
       if (raw) logins = JSON.parse(raw);
-    } catch (_) { logins = []; }
+    } catch (error) {
+      this.logger.warn('saveLastLoginHistory: historique de connexion corrompu, reinitialisation', error);
+      logins = [];
+    }
     // Insert new entry at top, keep max 5 unique entries
     logins = [{ username, date: now }, ...logins.filter(l => l.username !== username)].slice(0, 5);
     localStorage.setItem(key, JSON.stringify(logins));

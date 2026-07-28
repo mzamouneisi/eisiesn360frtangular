@@ -323,7 +323,8 @@ export class ActivityFormComponent extends MereComponent {
     try {
       this.myObj.type = obj;
     } catch (error) {
-      // this.logger.debug(error)
+      this.logger.error("onSelectActivityType : affectation du type impossible", obj, error)
+      this.addErrorTxt("Impossible de selectionner ce type d'activite.")
     }
 
     this.isViewListProject = false

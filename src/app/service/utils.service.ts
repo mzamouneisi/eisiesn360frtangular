@@ -408,6 +408,7 @@ export class UtilsService {
         try {
           h = this.getDate(holiday?.date);
         } catch (e2) {
+          this.logger.warn("isDateHolidayPerso : jour ferie ignore, date illisible", holiday, e2);
           continue;
         }
       }

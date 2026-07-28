@@ -75,7 +75,8 @@ export class AdminLogViewerComponent extends MereComponent implements OnInit {
       (count: number) => {
         this.nbLinesTotal = count >= 0 ? count : 'N/A';
       },
-      () => {
+      (error) => {
+        this.logger.error('loadNbLinesTotal : recuperation du nombre de lignes en echec', error);
         this.nbLinesTotal = 'N/A';
       }
     );

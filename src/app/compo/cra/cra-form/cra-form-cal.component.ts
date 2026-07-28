@@ -2439,7 +2439,7 @@ export class CraFormCalComponent extends MereComponent implements CraObserver {
         this.refresh.next(0)
         // this.logger.debug("**** refreshMe ap refresh : ", this.viewDate)
       } catch (error) {
-        this.logger.debug("refreshMe error:", error)
+        this.logger.error("refreshMe error:", error)
       }
       // this.logger.debug("**** refreshMe fin")
     }, 500);
