@@ -10,7 +10,7 @@ export async function testLoginForm(driver, username, password, isQuit) {
 
         let exists = await utils.checkElementExists(driver, ['username', 'password']);
         if (exists) {
-            console.log("on va se loguer : username=" + username + " password=" + password);
+            console.log("on va se loguer : username=" + username);
             await driver.findElement(By.id('username')).sendKeys(username);
             await driver.findElement(By.id('password')).sendKeys(password);
             await driver.findElement(By.id('btn-login')).click();

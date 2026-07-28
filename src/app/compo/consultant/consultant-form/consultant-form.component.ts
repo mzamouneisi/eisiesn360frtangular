@@ -550,8 +550,49 @@ export class ConsultantFormComponent extends MereComponent {
   }
 
   resetPassword() {
-    this.myObj.password = "To.Reset.2020"
-    this.infoResetPassword = 'Password is rested.';
+    const generated = this.generateTemporaryPassword();
+    this.myObj.password = generated;
+    this.confirmPassword = generated;
+    this.validatePassword();
+    this.infoResetPassword = 'Temporary password : ' + generated;
+  }
+
+  /**
+   * Genere un password temporaire aleatoire (crypto) respectant les regles de
+   * PasswordValidatorService : longueur, majuscule et caractere special.
+   */
+  private generateTemporaryPassword(length: number = 16): string {
+    const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    const specials = '!@#$%^&*()-_=+';
+    const alphabet = upper + lower + digits + specials;
+
+    const randomValues = new Uint32Array(length);
+    window.crypto.getRandomValues(randomValues);
+
+    const pick = (charset: string, value: number) => charset.charAt(value % charset.length);
+
+    // Garantit au moins un caractere de chaque classe requise.
+    const chars = [
+      pick(upper, randomValues[0]),
+      pick(lower, randomValues[1]),
+      pick(digits, randomValues[2]),
+      pick(specials, randomValues[3]),
+    ];
+    for (let i = chars.length; i < length; i++) {
+      chars.push(pick(alphabet, randomValues[i]));
+    }
+
+    // Melange (Fisher-Yates) avec de l'alea supplementaire.
+    const shuffleValues = new Uint32Array(chars.length);
+    window.crypto.getRandomValues(shuffleValues);
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = shuffleValues[i] % (i + 1);
+      [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+
+    return chars.join('');
   }
 
   onSubmit() {

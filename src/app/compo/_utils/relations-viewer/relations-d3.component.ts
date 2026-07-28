@@ -610,9 +610,9 @@ export class RelationsD3Component implements OnInit, OnDestroy, OnChanges {
     }
   }
 
-  showTooltip(event: any, html: string) {
+  showTooltip(event: any, text: string) {
     const ttEl = this.tooltipRef.nativeElement as HTMLElement;
-    ttEl.innerHTML = html;
+    ttEl.textContent = text;
     const containerRect = this.chartContainer.nativeElement.getBoundingClientRect();
     const x = event.clientX - containerRect.left + 12;
     const y = event.clientY - containerRect.top + 12;
