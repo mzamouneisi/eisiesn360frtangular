@@ -49,7 +49,9 @@ export class LoginComponent implements OnInit {
     try {
       const raw = localStorage.getItem(UtilsService.TOKEN_STORAGE_KEY_LAST_LOGINS);
       this.lastLogins = raw ? JSON.parse(raw) : [];
-    } catch (_) {
+    } catch (error) {
+      this.logger.warn('loadLastLogins: historique de connexion corrompu, reinitialisation', error);
+      localStorage.removeItem(UtilsService.TOKEN_STORAGE_KEY_LAST_LOGINS);
       this.lastLogins = [];
     }
   }

@@ -418,7 +418,8 @@ export class DashBoardComponent implements OnInit, OnDestroy {
                 }
                 this.updateSectionCount('ADMIN_LOGS', 'N/A');
             },
-            error: () => {
+            error: (error) => {
+                this.logger.error('loadAdminLogCount : recuperation du nombre de logs en echec', error);
                 this.updateSectionCount('ADMIN_LOGS', 'N/A');
             }
         });
@@ -434,7 +435,8 @@ export class DashBoardComponent implements OnInit, OnDestroy {
                 this.listSupportTickets = resp?.body?.result || [];
                 this.updateSectionCount('SUPPORT', this.listSupportTickets.length);
             },
-            error: () => {
+            error: (error) => {
+                this.logger.error('loadSupportTicketCount : recuperation des tickets en echec', error);
                 this.updateSectionCount('SUPPORT', 0);
             }
         });

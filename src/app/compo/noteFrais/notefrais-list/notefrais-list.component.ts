@@ -165,6 +165,9 @@ export class NotefraisListComponent extends MereComponent {
           data => {
             nf.category = data.body.result
             // this.logger.debug("*** cat : " , nf.category)
+          },
+          error => {
+            this.logger.error("majCategories : chargement de la categorie id=" + nf.categoryId + " en echec", error)
           }
         )
       }
@@ -177,6 +180,9 @@ export class NotefraisListComponent extends MereComponent {
         this.payModeService.findById(nf.payementModeId).subscribe(
           data => {
             nf.payementMode = data.body.result
+          },
+          error => {
+            this.logger.error("majPayModes : chargement du mode de paiement id=" + nf.payementModeId + " en echec", error)
           }
         )
       }
@@ -190,6 +196,9 @@ export class NotefraisListComponent extends MereComponent {
           data => {
             nf.activity = data.body.result
             if(!nf.activity.consultant) nf.activity.consultant = this.consultantSelected
+          },
+          error => {
+            this.logger.error("majActivities : chargement de l'activite id=" + nf.activityId + " en echec", error)
           }
         )
       }
@@ -202,6 +211,9 @@ export class NotefraisListComponent extends MereComponent {
         this.consultantService.findById(nf.consultantId).subscribe(
           data => {
             nf.consultant = data.body.result
+          },
+          error => {
+            this.logger.error("majConsultants : chargement du consultant id=" + nf.consultantId + " en echec", error)
           }
         )
       }
