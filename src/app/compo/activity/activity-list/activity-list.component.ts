@@ -138,7 +138,9 @@ export class ActivityListComponent extends MereComponent {
   }
 
   findAll() {
-    this.logger.debug("findAll Activity DEB : ", this.myList)
+    let label = "findAll Activity";
+
+    this.logger.debug(label + " DEB : ", this.myList)
     const role = this.userConnected?.role;
     const userId = this.userConnected?.id;
     const esnId = this.getEsnId();
@@ -151,14 +153,13 @@ export class ActivityListComponent extends MereComponent {
       return;
     }
 
-    let label = "findAll Activity";
     this.logger.debug(label + " DEB : ", this.myList)
 
-    this.beforeCallServer(label);
-
+    
     // Si un consultant spécifique est sélectionné (filtre)
-    this.logger.debug("findAll Activity - consultant filter:", this.consultant);
+    this.logger.debug(label + " - consultant filter:", this.consultant);
     if (this.consultant != null) {
+      this.beforeCallServer(label);
       this.activityService.findAllByConsultant(this.consultant.id).subscribe(
         data => {
           this.afterCallServer(label, data);
@@ -186,8 +187,8 @@ export class ActivityListComponent extends MereComponent {
     } else if (role === 'RESPONSIBLE_ESN') {
       // RESPONSIBLE_ESN: charger les activités de son ESN
       this.dataSharingService.loadListActivity().subscribe((activities: Activity[]) => {
-        this.logger.debug("findAll Activity - RESPONSIBLE_ESN allActivities:", activities);
-        this.logger.debug("findAll Activity - RESPONSIBLE_ESN allActivities map consultant.esnId:", activities.map(a => a.consultant?.esnId));
+        this.logger.debug(label + " - RESPONSIBLE_ESN allActivities:", activities);
+        this.logger.debug(label + " - RESPONSIBLE_ESN allActivities map consultant.esnId:", activities.map(a => a.consultant?.esnId));
         this.myList = [];
         this.myList00 = [];
         this.dataSharingService.majConsultantInActivityList(activities,
@@ -204,30 +205,30 @@ export class ActivityListComponent extends MereComponent {
       });
     } else if (role === 'MANAGER') {
       // MANAGER: charger les activités de ses consultants
-      this.logger.debug("findAll Activity - MANAGER loading managed consultants for userId:", userId);
+      this.logger.debug(label + " - MANAGER loading managed consultants for userId:", userId);
       this.myList = []
       let label_findAllChildConsultants = "findAllChildConsultants";
       this.addInfo(label_findAllChildConsultants)
       this.consultantService.findAllChildConsultants(this.userConnected).subscribe(
         consultantsData => {
           this.delInfo(label_findAllChildConsultants)
-          this.logger.debug("findAll Activity - MANAGER consultantsData:", consultantsData);
+          this.logger.debug(label + " - MANAGER consultantsData:", consultantsData);
           if (consultantsData.body != null) {
             this.managedConsultants = consultantsData.body.result || [];
             const managedConsultantIds = this.managedConsultants.map(c => c.id);
             // Ajouter le manager lui-même
             this.managedConsultants.push(this.userConnected);
             managedConsultantIds.push(userId);
-            this.logger.debug("findAll Activity - MANAGER managedConsultantIds:", managedConsultantIds);
+            this.logger.debug(label + " - MANAGER managedConsultantIds:", managedConsultantIds);
 
             // Charger toutes les activités via DataSharingService
             this.dataSharingService.loadListActivity().subscribe((activities: Activity[]) => {
               this.myList = activities;
-              this.logger.debug("findAll Activity - MANAGER allActivities:", activities);
-              this.logger.debug("findAll Activity - MANAGER allActivities map consultantIds:", activities.map(a => a.consultantId));
+              this.logger.debug(label + " - MANAGER allActivities:", activities);
+              this.logger.debug(label + " - MANAGER allActivities map consultantIds:", activities.map(a => a.consultantId));
               // Filtrer par consultantId (pas consultant?.id)
               // this.myList = allActivities.filter(a => managedConsultantIds.includes(a.consultantId));
-              this.logger.debug("findAll Activity - MANAGER filtered myList:", this.myList);
+              this.logger.debug(label + " - MANAGER filtered myList:", this.myList);
               this.myList00 = this.myList;
               this.updateTitle();
             });
@@ -235,7 +236,7 @@ export class ActivityListComponent extends MereComponent {
         },
         error => {
           this.delInfo(label_findAllChildConsultants)
-          this.logger.debug("findAll Activity - MANAGER error getting consultants:", error);
+          this.logger.debug(label + " - MANAGER error getting consultants:", error);
           // En cas d'erreur sur les consultants, charger toutes les activités et filtrer par manager
           let label_loadListActivity = "loadListActivity";
           this.addInfo(label_loadListActivity)

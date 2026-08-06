@@ -5,7 +5,7 @@ import { Injectable, Injector } from '@angular/core';
 
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, of } from "rxjs";
-import { tap, catchError } from 'rxjs/operators';
+import { tap, catchError, map, take } from 'rxjs/operators';
 import { Credentials } from '../auth/credentials';
 import { TokenService } from '../auth/services/token.service';
 import { CraStateService, ServiceLocator } from "../core/core";
@@ -634,6 +634,22 @@ export class DataSharingService implements CraStateService, ServiceLocator {
     localStorage.removeItem(UtilsService.TOKEN_STORAGE_USER);
     localStorage.removeItem(UtilsService.TOKEN_STORAGE_USER_CONNECTED);
     localStorage.removeItem(UtilsService.DEFAULT_LOCALE);
+
+    // Vider les caches pour le prochain utilisateur
+    this.setListEsn([]);
+    this.setListClient([]);
+    this.setListProject([]);
+    this.setListActivity([]);
+    this.setListConsultant([]);
+    this.setListDocument([]);
+    this.setListSupportTickets([]);
+    this.setListCra([]);
+    this.setListNotifications([]);
+    this.currentCraSource.next(null);
+    this.esnCurrentReadySource.next(null);
+    this.idEsnCurrentSource.next(null);
+    this.isLoadFirstOneSource.next(false);
+
     this.isUserLoggedInFct.next(false);
     this.setUserConnected(null)
     this.router.navigate(["/login"]);
@@ -834,26 +850,75 @@ export class DataSharingService implements CraStateService, ServiceLocator {
     );
   }
 
+  /***
+   * Les CRA charges via la liste (GET /cra/) contiennent deja leurs craDays et craDayActivities.
+   * Seul l'objet activity peut manquer : on le resout depuis la liste d'activites partagee
+   * (mise en cache) pour eviter un appel serveur par CRA.
+   * fctOk recoit le nombre de craDayActivities dont l'activity n'a pas pu etre resolue.
+   */
+  public resolveActivitiesOfCraFromCache(cra: Cra, fctOk: (nbUnresolved: number) => void) {
+    const toResolve: CraDayActivity[] = [];
+    for (const craDay of (cra?.craDays || [])) {
+      for (const cda of (craDay?.craDayActivities || [])) {
+        if (cda != null && cda.activity == null && cda.activityId != null) {
+          toResolve.push(cda);
+        }
+      }
+    }
+
+    if (toResolve.length == 0) {
+      if (fctOk) fctOk(0);
+      return;
+    }
+
+    const label = "resolveActivitiesOfCraFromCache cra " + cra?.id;
+    this.addInfo(label);
+    this.loadListActivity().pipe(take(1)).subscribe({
+      next: (activities: Activity[]) => {
+        this.delInfo(label);
+        for (const activity of (activities || [])) {
+          if (activity?.id != null) this.mapAct[activity.id] = activity;
+        }
+        let nbUnresolved = 0;
+        for (const cda of toResolve) {
+          const activity = this.mapAct[cda.activityId];
+          if (activity != null) cda.activity = activity;
+          else nbUnresolved++;
+        }
+        this.logger.debug("resolveActivitiesOfCraFromCache cra " + cra?.id
+          + " : a resoudre=" + toResolve.length + ", non resolues=" + nbUnresolved);
+        if (fctOk) fctOk(nbUnresolved);
+      },
+      error: (error) => {
+        this.delInfo(label);
+        this.logger.error("Error while resolveActivitiesOfCraFromCache: ", error);
+        if (fctOk) fctOk(toResolve.length);
+      }
+    });
+  }
+
   public majActivityInCra(cra: Cra, fctOk: Function = null, fctKo: Function = null) {
     if (cra != null && cra.id > 0) {
-      let nbCraDay = cra.craDays?.length;
-      if (nbCraDay == 0) {
-        if (fctOk) fctOk();
-        return;
-      }
-
       let label = "majActivityInCra in cra " + cra.id;
       this.addInfo(label)
       this.craService.majActivityInCra(cra.id).subscribe({
         next: (response) => {
           this.delInfo(label);
-          cra = response?.body?.result;
-          this.logger.debug("majActivityInCra cra: ", cra);
+          const craLoaded: Cra = response?.body?.result;
+          this.logger.debug("majActivityInCra craLoaded: ", craLoaded);
+          if (craLoaded == null) {
+            if (fctKo) fctKo();
+            return;
+          }
+
+          // On renseigne l'objet cra passe en parametre (celui affiche par les composants)
+          // au lieu de remplacer la variable locale, sinon les activites restent invisibles.
+          cra.craDays = craLoaded.craDays || [];
           for (let craDay of cra.craDays) {
             if (craDay != null) {
               craDay.cra = cra
               craDay.craId = cra.id;
-              for (let craDayActivity of craDay.craDayActivities) {
+              for (let craDayActivity of (craDay.craDayActivities || [])) {
                 if (craDayActivity != null) {
                   craDayActivity.craDay = craDay;
                   craDayActivity.craDayId = craDay.id;
@@ -861,7 +926,9 @@ export class DataSharingService implements CraStateService, ServiceLocator {
               }
             }
           }
-          this.logger.debug("majActivityInCra cra id: " + cra.id + ", craDays: " + cra.craDays?.length);
+          const nbActivities = cra.craDays.reduce((n, cd) => n + (cd?.craDayActivities?.length || 0), 0);
+          this.logger.debug("majActivityInCra cra id: " + cra.id + ", craDays: " + cra.craDays?.length
+            + ", craDayActivities total: " + nbActivities);
           if (fctOk) fctOk();
         },
         error: (error) => {
@@ -1377,6 +1444,17 @@ export class DataSharingService implements CraStateService, ServiceLocator {
   }
 
   /**
+   * Accès synchrone aux listes partagées déjà en cache (sans appel serveur)
+   */
+  getListEsn(): Esn[] { return this.listEsnSource.value || []; }
+  getListClient(): Client[] { return this.listClientSource.value || []; }
+  getListProject(): Project[] { return this.listProjectSource.value || []; }
+  getListActivity(): Activity[] { return this.listActivitySource.value || []; }
+  getListConsultant(): Consultant[] { return this.listConsultantSource.value || []; }
+  getListDocument(): AppDocument[] { return this.listDocumentSource.value || []; }
+  getListSupportTickets(): any[] { return this.listSupportTicketsSource.value || []; }
+
+  /**
    * Méthodes setter pour les listes partagées
    */
   setListEsn(list: Esn[]): void {
@@ -1428,15 +1506,17 @@ export class DataSharingService implements CraStateService, ServiceLocator {
     if (this.listEsnLoaded && !forceRefresh) {
       return this.listEsn$;
     }
-    this.addInfo("Chargement des ESN...");
+    let label = "Chargement des ESN...";
+    this.addInfo(label);
     return this.esnService.findAll().pipe(
-      tap((data: any) => {
-        this.delInfo("Chargement des ESN...");
+      map((data: any) => {
+        this.delInfo(label);
         const list = data?.body?.result || [];
         this.setListEsn(list);
+        return list;
       }),
       catchError(error => {
-        this.delInfo("Chargement des ESN...");
+        this.delInfo(label);
         this.addError(new MyError('Erreur lors du chargement des ESN : ', JSON.stringify(error)));
         return of([]);
       })
@@ -1448,15 +1528,17 @@ export class DataSharingService implements CraStateService, ServiceLocator {
       return this.listClient$;
     }
     const esnId = this.idEsnCurrent;
-    this.addInfo("Chargement des Clients...");
+    let label = "Chargement des Clients...";
+    this.addInfo(label);
     return this.clientService.findAll(esnId).pipe(
-      tap((data: any) => {
-        this.delInfo("Chargement des Clients...");
+      map((data: any) => {
+        this.delInfo(label);
         const list = data?.body?.result || [];
         this.setListClient(list);
+        return list;
       }),
       catchError(error => {
-        this.delInfo("Chargement des Clients...");
+        this.delInfo(label);
         this.addError(new MyError('Erreur lors du chargement des Clients : ', JSON.stringify(error)));
         return of([]);
       })
@@ -1468,16 +1550,18 @@ export class DataSharingService implements CraStateService, ServiceLocator {
       return this.listProject$;
     }
     const esnId = this.idEsnCurrent;
-    this.addInfo("Chargement des Projets...");
+    let label = "Chargement des Projets...";
+    this.addInfo(label);
     return this.injector.get(ProjectService).findAll(esnId).pipe(
-      tap((data: any) => {
-        this.delInfo("Chargement des Projets...");
+      map((data: any) => {
+        this.delInfo(label);
         const list = data?.body?.result || [];
         this.setListProject(list);
         this.majClientInProjectList(list);
+        return list;
       }),
       catchError(error => {
-        this.delInfo("Chargement des Projets...");
+        this.delInfo(label);
         this.addError(new MyError('Erreur lors du chargement des Projets : ', JSON.stringify(error)));
         return of([]);
       })
@@ -1488,15 +1572,17 @@ export class DataSharingService implements CraStateService, ServiceLocator {
     if (this.listActivityLoaded && !forceRefresh) {
       return this.listActivity$;
     }
-    this.addInfo("Chargement des Activités...");
+    let label = "Chargement des Activités..."
+    this.addInfo(label);
     return this.activityService.findAll().pipe(
-      tap((data: any) => {
-        this.delInfo("Chargement des Activités...");
+      map((data: any) => {
+        this.delInfo(label);
         const list = data?.body?.result || [];
         this.setListActivity(list);
+        return list;
       }),
       catchError(error => {
-        this.delInfo("Chargement des Activités...");
+        this.delInfo(label);
         this.addError(new MyError('Erreur lors du chargement des Activités : ', JSON.stringify(error)));
         return of([]);
       })
@@ -1508,24 +1594,30 @@ export class DataSharingService implements CraStateService, ServiceLocator {
       return this.listConsultant$;
     }
     const role = this.userConnected?.role;
-    const esnId = this.userConnected?.esn?.id || this.idEsnCurrent;
-    this.addInfo("Chargement des Consultants...");
+    const esnId = this.userConnected?.esn?.id || this.userConnected?.esnId || this.idEsnCurrent;
+    let label = "Chargement des Consultants...";
+    this.addInfo(label);
 
+    // ADMIN et RESPONSIBLE_ESN : findAll() (le serveur applique le périmètre de l'utilisateur connecté),
+    // comme le fait la page consultant-list. findAllByEsn() n'est utilisé que si un esnId est connu.
     let observable: Observable<any>;
-    if (role === 'ADMIN') {
+    if (role === 'ADMIN' || role === 'RESPONSIBLE_ESN' || !esnId) {
       observable = this.consultantService.findAll();
     } else {
       observable = this.consultantService.findAllByEsn(esnId);
     }
+    this.logger.debug("loadListConsultant : role=" + role + ", esnId=" + esnId);
 
     return observable.pipe(
-      tap((data: any) => {
-        this.delInfo("Chargement des Consultants...");
+      map((data: any) => {
+        this.delInfo(label);
         const list = data?.body?.result || [];
+        this.logger.debug("loadListConsultant : nb consultants=" + list.length);
         this.setListConsultant(list);
+        return list;
       }),
       catchError(error => {
-        this.delInfo("Chargement des Consultants...");
+        this.delInfo(label);
         this.addError(new MyError('Erreur lors du chargement des Consultants : ', JSON.stringify(error)));
         return of([]);
       })
@@ -1539,17 +1631,22 @@ export class DataSharingService implements CraStateService, ServiceLocator {
     if (this.listCraLoaded && !forceRefresh) {
       return this.listCra$;
     }
-    this.addInfo("Chargement des CRA...");
+    let label = "Chargement des CRA...";
+    this.addInfo(label);
     return this.craService.findAll().pipe(
-      tap((data: any) => {
-        this.delInfo("Chargement des CRA...");
+      map((data: any) => {
+        this.delInfo(label);
         const list = data?.body?.result || [];
-        this.setListCra(list);
         // NE PAS appeler majListCra ici car c'est très coûteux en performance
         // Les composants qui ont besoin des activités peuvent l'appeler explicitement
+        this.setListCra(list);
+        for (const cra of list) {
+          this.majConsultantInCra(cra);
+        }
+        return list;
       }),
       catchError(error => {
-        this.delInfo("Chargement des CRA...");
+        this.delInfo(label);
         this.addError(new MyError('Erreur lors du chargement des CRA : ', JSON.stringify(error)));
         return of([]);
       })
