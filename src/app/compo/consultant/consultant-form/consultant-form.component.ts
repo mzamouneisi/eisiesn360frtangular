@@ -242,34 +242,6 @@ export class ConsultantFormComponent extends MereComponent {
     else return this.utils.tr("User")
   }
 
-  getPhotoUrl(consultant: Consultant): string | null {
-    const photo = (consultant?.photo || '').trim();
-    if (!photo) {
-      return null;
-    }
-
-    if (photo.startsWith('data:image')) {
-      return photo;
-    }
-
-    if (photo.startsWith('iVBOR')) {
-      return 'data:image/png;base64,' + photo;
-    }
-
-    if (photo.startsWith('/9j/')) {
-      return 'data:image/jpeg;base64,' + photo;
-    }
-
-    if (photo.startsWith('R0lGOD')) {
-      return 'data:image/gif;base64,' + photo;
-    }
-
-    if (photo.startsWith('UklGR')) {
-      return 'data:image/webp;base64,' + photo;
-    }
-
-    return 'data:image/jpeg;base64,' + photo;
-  }
 
   onPhotoSelected(event: Event): void {
     const input = event?.target as HTMLInputElement;

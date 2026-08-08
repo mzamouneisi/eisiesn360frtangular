@@ -64,14 +64,10 @@ export class ConsultantListComponent extends MereComponent {
     }
 
     getTitle() {
-        let nbElement = 0
-        if (this.myList != null) nbElement = this.myList.length
-        //let t = this.title + " (" + nbElement + ")"
-        let t = this.utils.tr("List") + " " + this.utils.tr("Consultant") + " (" + nbElement + ")"
-        if (this.isMyConsultantsView) {
-            t = this.utils.tr("Mes Consultants") + " (" + nbElement + ")";
-        }
-        return t
+        const label = this.isMyConsultantsView
+            ? this.utils.tr("Mes Consultants")
+            : this.utils.tr("List") + " " + this.utils.tr("Consultant")
+        return this.getTitleWithCount(label)
     }
 
     findAll() {
@@ -156,38 +152,6 @@ export class ConsultantListComponent extends MereComponent {
         );
     }
 
-    getIdOfCurentObj() {
-        return this.myObj != null ? this.myObj.id : -1;
-    }
-
-    getPhotoUrl(consultant: Consultant): string | null {
-        const photo = (consultant?.photo || '').trim();
-        if (!photo) {
-            return null;
-        }
-
-        if (photo.startsWith('data:image')) {
-            return photo;
-        }
-
-        if (photo.startsWith('iVBOR')) {
-            return 'data:image/png;base64,' + photo;
-        }
-
-        if (photo.startsWith('/9j/')) {
-            return 'data:image/jpeg;base64,' + photo;
-        }
-
-        if (photo.startsWith('R0lGOD')) {
-            return 'data:image/gif;base64,' + photo;
-        }
-
-        if (photo.startsWith('UklGR')) {
-            return 'data:image/webp;base64,' + photo;
-        }
-
-        return 'data:image/jpeg;base64,' + photo;
-    }
 
     @ViewChild('myObjEditView', { static: false }) myObjEditView: ConsultantFormComponent;
     showFormPure(myObj: Consultant) {

@@ -73,11 +73,7 @@ export class CraListComponent extends MereComponent {
   }
 
   getTitle() {
-
-    let nbElement = 0
-    if (this.myList != null) nbElement = this.myList.length
-    let t = this.title + " (" + nbElement + ")"
-    return t
+    return this.getTitleWithCount(this.title);
   }
 
   setMyList(myList: any[]) {

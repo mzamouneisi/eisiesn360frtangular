@@ -10,6 +10,7 @@ import { fr } from 'date-fns/locale';
 import { IMyDpOptions } from "mydatepicker";
 import { CraDayActivity } from "../model/cra-day-activity";
 import { MyError } from '../resource/MyError';
+import { formatDateByPattern, formatDateTimeLocal, getDateParts, getEasterDate, pad2 } from '../util/date.util';
 import { TradService } from './trad.service';
 
 export interface DateLabelHoliday {
@@ -141,12 +142,7 @@ export class UtilsService {
   ////////////////////////////////////////////
 
   getNumberInMin2Digits(n: string): string {
-    if (!n) return "";
-
-    let res = n;
-    if (n.length < 2) res = '0' + n;
-
-    return res;
+    return pad2(n);
   }
 
   /**
@@ -250,26 +246,7 @@ export class UtilsService {
    */
   formatDateToDateHeure(date: Date): string {
     if (!date) return "";
-
-    let d: Date = this.getDate(date);
-
-    let month = this.getNumberInMin2Digits((d.getMonth() + 1) + ""),
-      day = this.getNumberInMin2Digits(d.getDate() + ""),
-      year = d.getFullYear(),
-      hour = this.getNumberInMin2Digits(d.getHours() + ""),
-      min = this.getNumberInMin2Digits(d.getMinutes() + ""),
-      sec = this.getNumberInMin2Digits(d.getSeconds() + "")
-      ;
-
-    if (month.length < 2)
-      month = '0' + month;
-    if (day.length < 2)
-      day = '0' + day;
-
-    let res = [day, month, year].join('/') + ' ' + [hour, min, sec].join(':');
-    ////////////this.logger.debug("res:")
-    ////this.logger.debug(res)
-    return res;
+    return formatDateByPattern(this.getDate(date), "dd/MM/yyyy HH:mm:ss");
   }
 
   /**
@@ -277,35 +254,7 @@ export class UtilsService {
    * @returns date actuelle au format jj/mm/aaaa hh:mm:ss
    */
   getDateNow() {
-    let d: Date = new Date();
-
-    // let month = this.getNumberInMin2Digits((d.getMonth() + 1) + ""),
-    //   day = this.getNumberInMin2Digits(d.getDate() + ""),
-    //   year = d.getFullYear(),
-    //   hour = this.getNumberInMin2Digits(d.getHours() + ""),
-    //   min = this.getNumberInMin2Digits(d.getMinutes() + ""),
-    //   sec = this.getNumberInMin2Digits(d.getSeconds() + "")
-    //   ;
-
-    // if (month.length < 2)
-    //   month = '0' + month;
-    // if (day.length < 2)
-    //   day = '0' + day;
-
-    // let res = [year, month, day].join('_') + '_' + [hour, min, sec].join('_');
-    // ////////////this.logger.debug("res:")
-    // ////this.logger.debug(res)
-    // return res;
-
-    const pad = (n: number) => String(n).padStart(2, '0');
-
-    const yyyy = d.getFullYear();
-    const MM = pad(d.getMonth() + 1);
-    const dd = pad(d.getDate());
-    const hh = pad(d.getHours());
-    const mm = pad(d.getMinutes());
-
-    return `${yyyy}-${MM}-${dd}T${hh}:${mm}`;
+    return formatDateTimeLocal(new Date());
   }
 
   /**
@@ -315,19 +264,7 @@ export class UtilsService {
    */
   toDateTimeLocal(iso: string): string {
     if (!iso) return null;
-
-    const d = new Date(iso);
-
-    // Format datetime-local → yyyy-MM-ddTHH:mm
-    const pad = (n: number) => String(n).padStart(2, '0');
-
-    const yyyy = d.getFullYear();
-    const MM = pad(d.getMonth() + 1);
-    const dd = pad(d.getDate());
-    const hh = pad(d.getHours());
-    const mm = pad(d.getMinutes());
-
-    return `${yyyy}-${MM}-${dd}T${hh}:${mm}`;
+    return formatDateTimeLocal(new Date(iso));
   }
 
   public isDateWeekend(date: Date): boolean {
@@ -537,21 +474,7 @@ export class UtilsService {
 
   /** Algorithme de calcul du Dimanche de Pâques **/
   private getEasterDate(year: number): Date {
-    const a = year % 19;
-    const b = Math.floor(year / 100);
-    const c = year % 100;
-    const d = Math.floor(b / 4);
-    const e = b % 4;
-    const f = Math.floor((b + 8) / 25);
-    const g = Math.floor((b - f + 1) / 3);
-    const h = (19 * a + b - d - g + 15) % 30;
-    const i = Math.floor(c / 4);
-    const k = c % 4;
-    const l = (32 + 2 * e + 2 * i - h - k) % 7;
-    const m = Math.floor((a + 11 * h + 22 * l) / 451);
-    const month = Math.floor((h + l - 7 * m + 114) / 31);
-    const day = ((h + l - 7 * m + 114) % 31) + 1;
-    return new Date(year, month - 1, day);
+    return getEasterDate(year);
   }
 
   /***
@@ -559,27 +482,10 @@ export class UtilsService {
  * @param date
  */
   public formatDateToMonth(date: any): string {
-
     if (!date) return "";
 
-    ////////////this.logger.debug("formatDate:")
-    ////this.logger.debug(date)
-
-    let d: Date = this.getDate(date);
-
-    let month = '' + (d.getMonth() + 1),
-      day = '' + d.getDate(),
-      year = d.getFullYear();
-
-    if (month.length < 2)
-      month = '0' + month;
-    if (day.length < 2)
-      day = '0' + day;
-
-    let res = [year, month].join('-');
-    ////////////this.logger.debug("res:")
-    ////this.logger.debug(res)
-    return res;
+    const parts = getDateParts(this.getDate(date));
+    return [parts.year, parts.month].join('-');
   }
 
   /***
@@ -587,27 +493,10 @@ export class UtilsService {
 * @param date
 */
   public formatDateToMonth2(date: any): string {
-
     if (!date) return "";
 
-    ////////////this.logger.debug("formatDate:")
-    ////this.logger.debug(date)
-
-    let d: Date = this.getDate(date);
-
-    let month = '' + (d.getMonth() + 1),
-      day = '' + d.getDate(),
-      year = d.getFullYear();
-
-    if (month.length < 2)
-      month = '0' + month;
-    if (day.length < 2)
-      day = '0' + day;
-
-    let res = [month, year].join('-');
-    ////////////this.logger.debug("res:")
-    ////this.logger.debug(res)
-    return res;
+    const parts = getDateParts(this.getDate(date));
+    return [parts.month, parts.year].join('-');
   }
 
 
@@ -894,24 +783,7 @@ export class UtilsService {
   public formatDateByFormat(date: Date, format: string): string {
     if (!date) return "";
 
-    let d: Date = this.getDate(date);
-
-    let month = this.getNumberInMin2Digits((d.getMonth() + 1) + ""),
-      day = this.getNumberInMin2Digits(d.getDate() + ""),
-      year = d.getFullYear(),
-      hour = this.getNumberInMin2Digits(d.getHours() + ""),
-      min = this.getNumberInMin2Digits(d.getMinutes() + ""),
-      sec = this.getNumberInMin2Digits(d.getSeconds() + "")
-      ;
-
-    if (month.length < 2)
-      month = '0' + month;
-    if (day.length < 2)
-      day = '0' + day;
-
-    let res = format.replace("yyyy", year.toString()).replace("MM", month).replace("dd", day).replace("HH", hour).replace("mm", min).replace("ss", sec);
-    ////////////console.log   
-    return res;
+    return formatDateByPattern(this.getDate(date), format);
   }
 
   public getDateToDebug(d: any) {

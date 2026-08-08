@@ -15,6 +15,9 @@ import { DataSharingService } from "../../service/data-sharing.service";
 export class MereComponent implements OnInit, AfterViewInit, AfterContentInit {
 
   searchStr: string = "";
+  myObj: any;
+  myList: any[];
+  title: string;
   protected myList00 = null;
   protected colsSearch: string[] = null;
 
@@ -422,6 +425,16 @@ export class MereComponent implements OnInit, AfterViewInit, AfterContentInit {
     if (this.searchStrInput != null) {
       this.dataSharingService.isDisableSearchStrInput = false;
     }
+  }
+
+  getIdOfCurentObj() {
+    return this.myObj != null ? this.myObj.id : -1;
+  }
+
+  /** Libelle suivi du nombre d'elements de myList, ex: "Liste Esn (3)". */
+  getTitleWithCount(label: string): string {
+    const nbElement = this.myList != null ? this.myList.length : 0;
+    return label + " (" + nbElement + ")";
   }
 
   isListEmpty(list: any[]): boolean {

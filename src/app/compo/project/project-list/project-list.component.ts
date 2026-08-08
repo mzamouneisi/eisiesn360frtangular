@@ -37,22 +37,17 @@ export class ProjectListComponent extends MereComponent {
   }
 
   getTitle() {
-    let nbElement = 0
-    if (this.myList != null) nbElement = this.myList.length
-    this.title = this.utils.tr("List") + " " + this.utils.tr("Project") + " (" + nbElement + ")"
-    return this.title
+    this.title = this.getTitleWithCount(this.utils.tr("List") + " " + this.utils.tr("Project"));
+    return this.title;
   }
 
-  getIdOfCurentObj() {
-    return this.myObj != null ? this.myObj.id : -1;
-  }
   showForm(myObj: Project) {
     this.myObj = myObj;
     if (this.myObjEditView != null) {
-      this.myObjEditView.myObj = this.myObj
-      this.myObjEditView.isAdd = 'false';
-      this.myObjEditView.ngOnInit()
-    }
+    this.myObjEditView.myObj = this.myObj
+    this.myObjEditView.isAdd = 'false';
+    this.myObjEditView.ngOnInit()
+  }
   }
 
 

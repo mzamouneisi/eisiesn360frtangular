@@ -24,10 +24,8 @@ export class PayementmodeListComponent extends MereComponent {
   @ViewChild('payementModeDetail', { static: false }) payementModeDetail: PayementmodeFormComponent;
 
   getTitle() {
-    let nbElement = 0
-    if (this.myList != null) nbElement = this.myList.length
-    this.title = this.utils.tr("List") + " " + "PayementsModes" + " (" + nbElement + ")"
-    return this.title
+    this.title = this.getTitleWithCount(this.utils.tr("List") + " " + "PayementsModes");
+    return this.title;
   }
 
   constructor(private payementModeService: PayementModeService,
@@ -36,7 +34,7 @@ export class PayementmodeListComponent extends MereComponent {
     , protected utilsIhm: UtilsIhmService
     , public dataSharingService: DataSharingService) {
     super(utils, dataSharingService);
-
+    
     this.colsSearch = ["id", "name"]
   }
   ngOnInit() {
@@ -76,9 +74,6 @@ export class PayementmodeListComponent extends MereComponent {
     this.router.navigate(['/payementmode_form']);
   }
 
-  getIdOfCurentObj() {
-    return this.myObj != null ? this.myObj.id : -1;
-  }
 
   delete(myObj) {
     let mythis = this;

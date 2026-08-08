@@ -4,8 +4,8 @@
         <h3 class="card-title text-center py-3"> {{ title }} {{myObj?.id}} : <span *ngIf="myObj && myObj.firstName">{{
                 myObj.fullName }}</span> </h3>
         <div class="consultant-photo-preview">
-            <img *ngIf="getPhotoUrl(myObj); else formInitial" class="consultant-photo consultant-photo-clickable"
-                [src]="getPhotoUrl(myObj)" alt="consultant photo" title="Cliquer pour changer la photo"
+            <img *ngIf="consultantService.getPhotoUrl(myObj); else formInitial" class="consultant-photo consultant-photo-clickable"
+                [src]="consultantService.getPhotoUrl(myObj)" alt="consultant photo" title="Cliquer pour changer la photo"
                 (click)="photoInput.click()" />
             <ng-template #formInitial>
                 <span class="consultant-photo consultant-photo-fallback consultant-photo-clickable"
