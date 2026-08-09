@@ -3,6 +3,7 @@ import { RouterModule, Routes } from '@angular/router';
 
 import { LoginComponent } from './auth/components/login/login.component';
 import { AuthGuard } from './auth/guards/auth.guard';
+import { RoleGuard } from './auth/guards/role.guard';
 import { RelationsD3Component } from './compo/_utils/relations-viewer/relations-d3.component';
 import { TableViewerComponent } from './compo/_utils/table-viewer/table-viewer.component';
 import { ActivityAppComponent } from './compo/activity/activity-app/activity-app.component';
@@ -72,7 +73,6 @@ const routes: Routes = [
   { path: 'validateEmail/:code', component: ValidateEmailComponent },
   { path: 'resetPassword/:code', component: ValidateEmailComponent },
   { path: 'loading', component: LoadingPageComponent },
-  { path: 'connections', component: ConnectionComponent },  
 
   // routes protégées (après)
   { canActivate: [AuthGuard], path: 'home', component: DashBoardComponent },
@@ -80,7 +80,7 @@ const routes: Routes = [
 
   { canActivate: [AuthGuard], path: 'my-profile', component: ProfileComponent },
   { canActivate: [AuthGuard], path: 'help', component: HelpComponent },
-  { canActivate: [AuthGuard], path: 'admin_logs', component: AdminLogViewerComponent },
+  { canActivate: [AuthGuard, RoleGuard], data: { roles: ['ADMIN'] }, path: 'admin_logs', component: AdminLogViewerComponent },
   { canActivate: [AuthGuard], path: 'project_list', component: ProjectListComponent },
   { canActivate: [AuthGuard], path: 'project_form', component: ProjectFormComponent },
   { canActivate: [AuthGuard], path: 'project_app', component: ProjectAppComponent },
@@ -128,9 +128,9 @@ const routes: Routes = [
   { canActivate: [AuthGuard], path: 'categoryDoc_app', component: DocCategoryAppComponent },
   { canActivate: [AuthGuard], path: 'categoryDoc_form', component: DocCategoryFormComponent },
   { canActivate: [AuthGuard], path: 'categoryDoc_list', component: DocCategoryListComponent },
-  { canActivate: [AuthGuard], path: 'showTables', component: TableViewerComponent },
-  { canActivate: [AuthGuard], path: 'connections', component: ConnectionComponent },
-  { path: 'relations-d3/:table', component: RelationsD3Component },
+  { canActivate: [AuthGuard, RoleGuard], data: { roles: ['ADMIN'] }, path: 'showTables', component: TableViewerComponent },
+  { canActivate: [AuthGuard, RoleGuard], data: { roles: ['ADMIN', 'RESPONSIBLE_ESN'] }, path: 'connections', component: ConnectionComponent },
+  { canActivate: [AuthGuard, RoleGuard], data: { roles: ['ADMIN'] }, path: 'relations-d3/:table', component: RelationsD3Component },
 
 
   // { path: 'esn360/:path', component: MyRoutingSpecComponent },
